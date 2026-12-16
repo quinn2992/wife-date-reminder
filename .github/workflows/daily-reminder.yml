@@ -5,6 +5,10 @@ on:
     - cron: '0 13 * * *'  # 8 AM EST / 1 PM UTC
   workflow_dispatch:       # manual trigger for testing
 
+permissions:
+  contents: read
+  actions: write           # lets the keepalive step re-enable this workflow
+
 jobs:
   send-reminders:
     runs-on: ubuntu-latest
@@ -29,3 +33,11 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           EMAILJS_PRIVATE_KEY: ${{ secrets.EMAILJS_PRIVATE_KEY }}
         run: node send-reminders.js
+
+      # GitHub disables scheduled workflows after 60 days without repo activity.
+      # Re-enabling the workflow through the API resets that timer on every run.
+      - name: Keep scheduled workflow alive
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily-reminder.yml/enable"
